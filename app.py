@@ -7,6 +7,7 @@ from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 from AIFeatureExtractor import AIFeatureExtractor
 import os
 from fastapi.responses import FileResponse
+import uvicorn
 
 # Import the PDF router from the dedicated pdf_tools module
 from pdf_tools import router as pdf_router
@@ -87,3 +88,6 @@ async def predict(request: AnalysisRequest):
         "confidence": float(prob) if label == "AI" else 1 - float(prob),
         "statistical_breakdown": features,
     }
+
+if __name__ == "__main__":
+    uvicorn.run("app:app", host="0.0.0.0", port=8000)
