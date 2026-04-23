@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Remove PDF Pages</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --ink: #0e0e11;
+            --ink-mid: #4a4a56;
+            --ink-muted: #9898a8;
+            --surface: #fafaf8;
+            --card: #ffffff;
+            --border: rgba(0,0,0,0.08);
+            --border-strong: rgba(0,0,0,0.18);
+            --accent: #3d3aff;
+            --accent-soft: #eeeeff;
+            --red: #e84040;
+            --red-mid: #c93030;
+            --red-soft: rgba(232,64,64,0.09);
+            --red-border: rgba(232,64,64,0.25);
+            --green: #0fa86e;
+            --green-soft: rgba(15,168,110,0.09);
+        }
+        body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
+
+        nav { position: sticky; top: 0; z-index: 100; background: rgba(250,250,248,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; }
+        .logo { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
+        .logo span { color: var(--accent); }
+        .nav-back { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; color: var(--ink-mid); font-size: 0.875rem; font-weight: 500; padding: 0.4rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); transition: background 0.15s; }
+        .nav-back:hover { background: #f0f0ee; }
+        .nav-back svg { width: 14px; height: 14px; stroke: currentColor; }
+
+        main { flex: 1; max-width: 980px; margin: 0 auto; width: 100%; padding: 3rem 1.5rem 5rem; }
+
+        .breadcrumb { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 1rem; }
+        .breadcrumb a { color: var(--ink-muted); text-decoration: none; transition: color 0.15s; }
+        .breadcrumb a:hover { color: var(--accent); }
+        .breadcrumb svg { width: 12px; height: 12px; stroke: var(--ink-muted); }
+        .page-header { margin-bottom: 2.25rem; }
+        .page-header h1 { font-family: 'DM Serif Display', serif; font-size: 2.2rem; letter-spacing: -0.03em; color: var(--ink); margin-bottom: 0.45rem; }
+        .page-header p { color: var(--ink-mid); font-size: 0.975rem; line-height: 1.65; }
+
+        /* DROP ZONE */
+        .dropzone { border: 2px dashed var(--border-strong); border-radius: 20px; background: var(--card); padding: 3rem 2rem; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; margin-bottom: 1.5rem; position: relative; }
+        .dropzone:hover, .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
+        .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+        .dz-icon { width: 52px; height: 52px; background: var(--accent-soft); border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+        .dz-icon svg { width: 26px; height: 26px; stroke: var(--accent); }
+        .dz-title { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--ink); margin-bottom: 0.35rem; }
+        .dz-sub { font-size: 0.85rem; color: var(--ink-muted); }
+        .dz-sub strong { color: var(--accent); font-weight: 600; }
+
+        /* LOADING */
+        .loading-state { display: none; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem; background: var(--card); border: 1px solid var(--border); border-radius: 20px; margin-bottom: 1.5rem; text-align: center; }
+        .loading-ring { width: 44px; height: 44px; border: 3px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-state p { font-size: 0.9rem; color: var(--ink-mid); }
+
+        /* WORKSPACE */
+        .workspace { display: none; }
+
+        /* FILE INFO BAR */
+        .file-info-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.4rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .fi-icon { width: 40px; height: 40px; background: var(--red-soft); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .fi-icon svg { width: 20px; height: 20px; stroke: var(--red); }
+        .fi-meta { flex: 1; min-width: 0; }
+        .fi-name { font-size: 0.925rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fi-detail { font-size: 0.775rem; color: var(--ink-muted); margin-top: 0.15rem; }
+        .btn-change { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.9rem; font-family: 'DM Sans', sans-serif; font-size: 0.825rem; font-weight: 500; color: var(--ink-mid); cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
+        .btn-change:hover { background: #f0f0ee; }
+
+        /* SELECTION TOOLBAR */
+        .selection-toolbar { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .toolbar-label { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); margin-right: 0.25rem; }
+        .selected-count { background: var(--red-soft); border: 1px solid var(--red-border); color: var(--red); font-size: 0.78rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 999px; transition: all 0.2s; }
+        .selected-count.zero { background: var(--surface); border-color: var(--border); color: var(--ink-muted); }
+        .toolbar-btn { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.85rem; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500; color: var(--ink-mid); cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; gap: 0.35rem; }
+        .toolbar-btn:hover { background: #f0f0ee; border-color: var(--border-strong); }
+        .toolbar-btn svg { width: 13px; height: 13px; stroke: currentColor; }
+        .range-row { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; flex-wrap: wrap; }
+        .range-input { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.75rem; width: 160px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+        .range-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(61,58,255,0.1); }
+        .range-input::placeholder { color: var(--ink-muted); }
+        .btn-range-apply { background: var(--accent-soft); border: 1px solid rgba(61,58,255,0.2); border-radius: 8px; padding: 0.4rem 0.85rem; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--accent); cursor: pointer; transition: background 0.15s; }
+        .btn-range-apply:hover { background: #dddeff; }
+
+        /* PAGE GRID */
+        .pages-grid-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; margin-bottom: 1.25rem; }
+        .pages-grid-header { padding: 0.9rem 1.4rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .pages-grid-title { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+        .pages-grid-hint { font-size: 0.78rem; color: var(--ink-muted); display: flex; align-items: center; gap: 0.35rem; }
+        .pages-grid-hint svg { width: 13px; height: 13px; stroke: var(--ink-muted); }
+        .pages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 1rem; padding: 1.25rem; }
+
+        /* PAGE CARD */
+        .page-card { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; cursor: pointer; position: relative; }
+        .page-thumb { width: 100%; aspect-ratio: 0.707; background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; position: relative; transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s; overflow: hidden; }
+        .page-thumb canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+        .page-card:hover .page-thumb { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+        .page-card.marked .page-thumb { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+        .page-card.marked .page-thumb::after { content: ''; position: absolute; inset: 0; background: rgba(232,64,64,0.12); border-radius: 6px; pointer-events: none; z-index: 1; }
+
+        /* Red X overlay */
+        .remove-x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 2; opacity: 0; transition: opacity 0.15s; }
+        .page-card.marked .page-thumb .remove-x { opacity: 1; }
+        .remove-x-inner { width: 34px; height: 34px; border-radius: 50%; background: var(--red); display: flex; align-items: center; justify-content: center; }
+        .remove-x-inner svg { width: 18px; height: 18px; stroke: #fff; }
+
+        /* Checkbox */
+        .page-check { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-radius: 5px; border: 2px solid rgba(200,200,200,0.9); background: rgba(255,255,255,0.6); z-index: 3; display: flex; align-items: center; justify-content: center; transition: background 0.15s, border-color 0.15s; }
+        .page-card.marked .page-check { background: var(--red); border-color: var(--red); }
+        .page-check svg { width: 11px; height: 11px; stroke: #fff; opacity: 0; transition: opacity 0.15s; }
+        .page-card.marked .page-check svg { opacity: 1; }
+
+        .thumb-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+        .thumb-placeholder svg { width: 24px; height: 24px; stroke: var(--ink-muted); opacity: 0.3; }
+
+        .page-label { font-size: 0.75rem; font-weight: 500; color: var(--ink-muted); transition: color 0.15s; }
+        .page-card.marked .page-label { color: var(--red); font-weight: 600; }
+
+        /* ACTIONS BAR */
+        .actions-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .action-summary { font-size: 0.85rem; color: var(--ink-mid); flex: 1; min-width: 160px; }
+        .action-summary strong { color: var(--ink); }
+
+        .btn-remove { background: var(--red); color: #fff; border: none; padding: 0.7rem 1.75rem; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.6rem; transition: background 0.15s, transform 0.1s; }
+        .btn-remove:hover:not(:disabled) { background: var(--red-mid); transform: translateY(-1px); }
+        .btn-remove:active:not(:disabled) { transform: scale(0.98); }
+        .btn-remove:disabled { background: #c4c4d4; cursor: not-allowed; transform: none; }
+        .btn-remove > svg { width: 16px; height: 16px; stroke: currentColor; }
+        .spinner { width: 17px; height: 17px; border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; display: none; }
+
+        /* SUCCESS */
+        .success-banner { background: var(--green-soft); border: 1px solid rgba(15,168,110,0.25); border-radius: 14px; padding: 1.25rem 1.5rem; display: none; align-items: center; gap: 1rem; margin-top: 1.25rem; animation: slideUp 0.35s cubic-bezier(0.16,1,0.3,1); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .success-icon { width: 40px; height: 40px; background: rgba(15,168,110,0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .success-icon svg { width: 20px; height: 20px; stroke: var(--green); }
+        .success-text { flex: 1; }
+        .success-text strong { display: block; font-size: 0.925rem; font-weight: 600; color: #0a7050; margin-bottom: 0.15rem; }
+        .success-text span { font-size: 0.8rem; color: #1a9070; }
+        .btn-download { background: var(--green); color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 9px; font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; transition: opacity 0.15s; flex-shrink: 0; }
+        .btn-download:hover { opacity: 0.85; }
+        .btn-download svg { width: 15px; height: 15px; stroke: currentColor; }
+
+        /* ERROR */
+        .error-banner { background: var(--red-soft); border: 1px solid var(--red-border); border-radius: 14px; padding: 1rem 1.4rem; display: none; align-items: center; gap: 0.75rem; margin-top: 1.25rem; font-size: 0.875rem; color: var(--red); animation: slideUp 0.3s ease; }
+        .error-banner svg { width: 18px; height: 18px; stroke: currentColor; flex-shrink: 0; }
+
+        /* INFO STRIP */
+        .info-strip { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+        .info-item { flex: 1; min-width: 180px; display: flex; align-items: flex-start; gap: 0.7rem; }
+        .info-item-icon { width: 34px; height: 34px; background: var(--accent-soft); border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .info-item-icon svg { width: 16px; height: 16px; stroke: var(--accent); }
+        .info-item-text strong { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink); margin-bottom: 0.1rem; }
+        .info-item-text span { font-size: 0.78rem; color: var(--ink-muted); line-height: 1.5; }
+
+        footer { border-top: 1px solid var(--border); background: #fff; padding: 1.25rem 2rem; }
+        .footer-inner { max-width: 980px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+        .footer-copy { font-size: 0.8rem; color: var(--ink-muted); }
+        .footer-links { display: flex; gap: 1rem; list-style: none; }
+        .footer-links a { font-size: 0.8rem; color: var(--ink-muted); text-decoration: none; transition: color 0.15s; }
+        .footer-links a:hover { color: var(--ink); }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a class="logo" href="/">Sentic<span>.</span></a>
+    <a href="/" class="nav-back">
+        <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        All tools
+    </a>
+</nav>
+
+<main>
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/">Home</a>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Remove PDF Pages</span>
+        </div>
+        <h1>Remove PDF Pages</h1>
+        <p>Upload your PDF, click the pages you want to delete, then download the cleaned document instantly.</p>
+    </div>
+
+    <!-- Drop Zone -->
+    <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".pdf" onchange="loadPDF(this.files[0])">
+        <div class="dz-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        </div>
+        <div class="dz-title">Drop a PDF here</div>
+        <div class="dz-sub">or <strong>browse to upload</strong> · One PDF at a time</div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-state" id="loadingState">
+        <div class="loading-ring"></div>
+        <p>Loading your PDF and rendering page previews…</p>
+    </div>
+
+    <!-- Workspace -->
+    <div class="workspace" id="workspace">
+
+        <div class="file-info-bar">
+            <div class="fi-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="fi-meta">
+                <div class="fi-name" id="fiName">document.pdf</div>
+                <div class="fi-detail" id="fiDetail"></div>
+            </div>
+            <button class="btn-change" onclick="resetTool()">Change file</button>
+        </div>
+
+        <div class="selection-toolbar">
+            <span class="toolbar-label">Mark to remove</span>
+            <span class="selected-count zero" id="selectedCount">0 selected</span>
+            <button class="toolbar-btn" onclick="selectAll()">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                All
+            </button>
+            <button class="toolbar-btn" onclick="clearSelection()">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                Clear
+            </button>
+            <div class="range-row">
+                <input class="range-input" id="rangeInput" type="text" placeholder="e.g. 1, 3, 5-8">
+                <button class="btn-range-apply" onclick="applyRange()">Apply range</button>
+            </div>
+        </div>
+
+        <div class="pages-grid-wrap">
+            <div class="pages-grid-header">
+                <span class="pages-grid-title">Page Previews</span>
+                <span class="pages-grid-hint">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+                    Click a page to toggle removal
+                </span>
+            </div>
+            <div class="pages-grid" id="pagesGrid"></div>
+        </div>
+
+        <div class="actions-bar">
+            <div class="action-summary" id="actionSummary">Select pages above to mark them for removal.</div>
+            <button class="btn-remove" id="removeBtn" onclick="removePages()" disabled>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" id="removeBtnIcon"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span id="removeBtnText">Remove pages</span>
+                <div class="spinner" id="removeSpinner"></div>
+            </button>
+        </div>
+
+        <div class="success-banner" id="successBanner">
+            <div class="success-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="success-text">
+                <strong id="successTitle">Done!</strong>
+                <span id="successSub"></span>
+            </div>
+            <a class="btn-download" id="downloadLink" href="#" download="edited.pdf">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                Download
+            </a>
+        </div>
+
+        <div class="error-banner" id="errorBanner">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+            <span id="errorMsg">An error occurred.</span>
+        </div>
+
+    </div>
+
+    <div class="info-strip">
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
+            <div class="info-item-text"><strong>Private by design</strong><span>Your PDF is processed in memory and never saved to disk.</span></div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg></div>
+            <div class="info-item-text"><strong>Visual page picker</strong><span>See rendered previews so you know exactly which pages you're removing.</span></div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/></svg></div>
+            <div class="info-item-text"><strong>Range support</strong><span>Type ranges like "3-7, 12" to mark multiple pages at once.</span></div>
+        </div>
+    </div>
+</main>
+
+<footer>
+    <div class="footer-inner">
+        <span class="footer-copy">© 2025 Sentic. All rights reserved.</span>
+        <ul class="footer-links">
+            <li><a href="#">Privacy</a></li>
+            <li><a href="#">Terms</a></li>
+            <li><a href="#">API</a></li>
+        </ul>
+    </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let currentFile = null;
+    let totalPages  = 0;
+    let markedPages = new Set();
+    let pdfDoc      = null;
+
+    /* ── Drop zone ── */
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragging'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragging'));
+    dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragging');
+        const f = e.dataTransfer.files[0];
+        if (f && f.name.toLowerCase().endsWith('.pdf')) loadPDF(f);
+        else showError('Please drop a PDF file.');
+    });
+
+    /* ── Load PDF ── */
+    async function loadPDF(file) {
+        if (!file) return;
+        currentFile = file;
+        markedPages.clear();
+
+        dz.style.display = 'none';
+        document.getElementById('loadingState').style.display = 'flex';
+        document.getElementById('workspace').style.display = 'none';
+        hideSuccess(); hideError();
+
+        try {
+            const buf = await file.arrayBuffer();
+            pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+            totalPages = pdfDoc.numPages;
+
+            document.getElementById('fiName').textContent = file.name;
+            document.getElementById('fiDetail').textContent =
+                `${totalPages} page${totalPages !== 1 ? 's' : ''} · ${(file.size / 1024).toFixed(1)} KB`;
+
+            buildGrid();
+            updateUI();
+
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('workspace').style.display = 'block';
+
+            /* render thumbs async so page appears immediately */
+            for (let i = 1; i <= totalPages; i++) renderThumb(i);
+
+        } catch (err) {
+            console.error(err);
+            document.getElementById('loadingState').style.display = 'none';
+            dz.style.display = 'block';
+            showError('Could not read the PDF. Make sure it is a valid, non-encrypted file.');
+        }
+    }
+
+    /* ── Build grid (DOM only, no rendering yet) ── */
+    function buildGrid() {
+        const grid = document.getElementById('pagesGrid');
+        grid.innerHTML = '';
+        for (let i = 1; i <= totalPages; i++) {
+            const card = document.createElement('div');
+            card.className = 'page-card';
+            card.dataset.page = i;
+            card.addEventListener('click', () => togglePage(i));
+            card.innerHTML = `
+                <div class="page-thumb" id="thumb-${i}">
+                    <div class="thumb-placeholder">
+                        <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    </div>
+                    <div class="remove-x">
+                        <div class="remove-x-inner">
+                            <svg fill="none" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </div>
+                    </div>
+                    <div class="page-check">
+                        <svg fill="none" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </div>
+                </div>
+                <span class="page-label">Page ${i}</span>`;
+            grid.appendChild(card);
+        }
+    }
+
+    /* ── Render one thumbnail via PDF.js ── */
+    async function renderThumb(pageNum) {
+        try {
+            const page = await pdfDoc.getPage(pageNum);
+            const thumb = document.getElementById(`thumb-${pageNum}`);
+            if (!thumb) return;
+
+            const scale = thumb.offsetWidth > 0
+                ? (thumb.offsetWidth / page.getViewport({ scale: 1 }).width) * window.devicePixelRatio
+                : 0.5;
+
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width  = viewport.width;
+            canvas.height = viewport.height;
+            canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;';
+
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+            const placeholder = thumb.querySelector('.thumb-placeholder');
+            if (placeholder) placeholder.remove();
+            thumb.insertBefore(canvas, thumb.firstChild);
+        } catch (_) { /* keep placeholder on error */ }
+    }
+
+    /* ── Toggle / selection ── */
+    function togglePage(n) {
+        markedPages.has(n) ? markedPages.delete(n) : markedPages.add(n);
+        refreshCard(n);
+        updateUI();
+        hideSuccess();
+    }
+
+    function refreshCard(n) {
+        const card = document.querySelector(`.page-card[data-page="${n}"]`);
+        if (card) card.classList.toggle('marked', markedPages.has(n));
+    }
+
+    function selectAll()     { for (let i = 1; i <= totalPages; i++) markedPages.add(i);    refreshAll(); updateUI(); hideSuccess(); }
+    function clearSelection(){ markedPages.clear(); refreshAll(); updateUI(); hideSuccess(); }
+    function refreshAll()    { for (let i = 1; i <= totalPages; i++) refreshCard(i); }
+
+    function applyRange() {
+        const raw = document.getElementById('rangeInput').value.trim();
+        if (!raw) return;
+        raw.split(',').forEach(token => {
+            token = token.trim();
+            if (!token) return;
+            if (token.includes('-')) {
+                const [a, b] = token.split('-').map(s => parseInt(s, 10));
+                if (!isNaN(a) && !isNaN(b))
+                    for (let p = Math.max(1, a); p <= Math.min(totalPages, b); p++) markedPages.add(p);
+            } else {
+                const p = parseInt(token, 10);
+                if (!isNaN(p) && p >= 1 && p <= totalPages) markedPages.add(p);
+            }
+        });
+        refreshAll(); updateUI(); hideSuccess();
+        document.getElementById('rangeInput').value = '';
+    }
+
+    /* ── Update summary ── */
+    function updateUI() {
+        const n   = markedPages.size;
+        const rem = totalPages - n;
+
+        const badge = document.getElementById('selectedCount');
+        badge.textContent = `${n} selected`;
+        badge.classList.toggle('zero', n === 0);
+
+        const summary = document.getElementById('actionSummary');
+        if (n === 0)
+            summary.innerHTML = 'Select pages above to mark them for removal.';
+        else if (rem === 0)
+            summary.innerHTML = '<strong style="color:var(--red)">Cannot remove all pages.</strong> Keep at least one.';
+        else
+            summary.innerHTML = `Removing <strong>${n} page${n !== 1 ? 's' : ''}</strong> &nbsp;·&nbsp; <strong>${rem}</strong> will remain.`;
+
+        const btn = document.getElementById('removeBtn');
+        btn.disabled = n === 0 || rem === 0;
+        document.getElementById('removeBtnText').textContent =
+            n > 0 ? `Remove ${n} page${n !== 1 ? 's' : ''}` : 'Remove pages';
+    }
+
+    /* ── Remove pages via API ── */
+    async function removePages() {
+        if (!currentFile || markedPages.size === 0) return;
+        hideSuccess(); hideError();
+
+        const btn     = document.getElementById('removeBtn');
+        const spinner = document.getElementById('removeSpinner');
+        const icon    = document.getElementById('removeBtnIcon');
+        const btnText = document.getElementById('removeBtnText');
+
+        btn.disabled          = true;
+        spinner.style.display = 'block';
+        icon.style.display    = 'none';
+        btnText.textContent   = 'Processing…';
+
+        try {
+            const fd = new FormData();
+            fd.append('file', currentFile);
+            fd.append('pages_to_remove', [...markedPages].sort((a, b) => a - b).join(','));
+
+            const res = await fetch('/pdf/remove-pages', { method: 'POST', body: fd });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Server error.' }));
+                throw new Error(err.detail || 'Failed to process the PDF.');
+            }
+
+            console.log(res);
+
+            const removed   = res.headers.get('X-Pages-Removed')   || markedPages.size;
+            const remaining = res.headers.get('X-Pages-Remaining') || (totalPages - markedPages.size);
+
+            const blob = await res.blob();
+            const url  = URL.createObjectURL(blob);
+            const dl   = document.getElementById('downloadLink');
+            dl.href     = url;
+            dl.download = currentFile.name.replace(/\.pdf$/i, '_edited.pdf');
+
+            document.getElementById('successTitle').textContent =
+                `${removed} page${removed != 1 ? 's' : ''} removed successfully!`;
+            document.getElementById('successSub').textContent =
+                `${remaining} page${remaining != 1 ? 's' : ''} remain. Click Download to save your file.`;
+
+            const banner = document.getElementById('successBanner');
+            banner.style.display = 'flex';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            markedPages.clear(); refreshAll();
+
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            spinner.style.display = 'none';
+            icon.style.display    = 'inline';
+            updateUI();
+        }
+    }
+
+    /* ── Reset ── */
+    function resetTool() {
+        currentFile = null; totalPages = 0; markedPages.clear(); pdfDoc = null;
+        document.getElementById('pagesGrid').innerHTML = '';
+        document.getElementById('fileInput').value    = '';
+        document.getElementById('workspace').style.display  = 'none';
+        dz.style.display = 'block';
+        hideSuccess(); hideError();
+    }
+
+    /* ── Banners ── */
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        document.getElementById('errorMsg').textContent = msg;
+        el.style.display = 'flex';
+        setTimeout(() => { el.style.display = 'none'; }, 7000);
+    }
+    function hideError()   { document.getElementById('errorBanner').style.display   = 'none'; }
+    function hideSuccess() { document.getElementById('successBanner').style.display = 'none'; }
+</script>
+
+</body>
+</html>

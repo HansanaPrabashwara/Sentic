@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Edit PDF</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* Reusing your Sentic Base Variables */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --ink: #0e0e11; --ink-mid: #4a4a56; --ink-muted: #9898a8;
+            --surface: #fafaf8; --card: #ffffff;
+            --border: rgba(0,0,0,0.08); --border-strong: rgba(0,0,0,0.18);
+            --accent: #3d3aff; --accent-soft: #eeeeff;
+            --red: #e84040; --green: #0fa86e;
+        }
+        body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
+        
+        nav { background: rgba(250,250,248,0.92); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; }
+        .logo { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--ink); text-decoration: none; }
+        .logo span { color: var(--accent); }
+        .nav-back { font-size: 0.875rem; font-weight: 500; color: var(--ink-mid); text-decoration: none; border: 1px solid var(--border); padding: 0.4rem 0.8rem; border-radius: 8px; }
+
+        /* Setup Phase Layout */
+        .setup-container { max-width: 800px; margin: 4rem auto; padding: 0 2rem; width: 100%; text-align: center; }
+        .setup-container h1 { font-family: 'DM Serif Display', serif; font-size: 2.2rem; margin-bottom: 1rem; }
+        .dropzone { border: 2px dashed var(--border-strong); border-radius: 20px; background: var(--card); padding: 4rem 2rem; cursor: pointer; position: relative; transition: 0.2s; }
+        .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); }
+        .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+        /* Editor Workspace (Hidden initially) */
+        .editor-workspace { display: none; flex: 1; flex-direction: column; height: calc(100vh - 60px); }
+        
+        /* Toolbar */
+        .editor-toolbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; gap: 1rem; align-items: center; justify-content: center; }
+        .tool-btn { background: none; border: 1px solid transparent; padding: 0.5rem 1rem; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 600; color: var(--ink-mid); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: 0.2s; }
+        .tool-btn:hover { background: var(--surface); border-color: var(--border); }
+        .tool-btn.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(61,58,255,0.2); }
+        .tool-btn svg { width: 18px; height: 18px; stroke: currentColor; }
+        
+        .toolbar-divider { width: 1px; height: 24px; background: var(--border); margin: 0 0.5rem; }
+        
+        .btn-export { background: var(--accent); color: white; border: none; padding: 0.6rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; margin-left: auto; transition: 0.2s; }
+        .btn-export:hover { background: #322ee6; }
+
+        /* Canvas Area */
+        .canvas-container { flex: 1; background: #eaeaec; overflow: auto; display: flex; justify-content: center; padding: 2rem; position: relative; }
+        .pdf-page-wrapper { position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.1); background: white; }
+        
+        /* Draggable Overlays */
+        .overlay-text { position: absolute; border: 1px dashed var(--accent); background: transparent; color: var(--ink); font-family: 'DM Sans', sans-serif; font-size: 16px; padding: 2px; outline: none; min-width: 100px; min-height: 24px; cursor: move; }
+        .overlay-text:focus { border: 1px solid var(--accent); background: rgba(255,255,255,0.9); }
+        
+        .overlay-whiteout { position: absolute; background: white; border: 1px solid var(--border-strong); opacity: 0.8; cursor: move; }
+        
+        /* Page Controls */
+        .page-controls { position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%); background: var(--card); border: 1px solid var(--border); padding: 0.5rem 1rem; border-radius: 99px; display: flex; align-items: center; gap: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .page-btn { background: none; border: none; cursor: pointer; color: var(--ink-mid); display: flex; align-items: center; }
+        .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .page-info { font-size: 0.85rem; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a class="logo" href="/">Sentic<span>.</span></a>
+    <a href="/" class="nav-back">Exit Editor</a>
+</nav>
+
+<div class="setup-container" id="setupView">
+    <h1>Edit PDF Content</h1>
+    <p style="color: var(--ink-mid); margin-bottom: 2rem;">Add text, whiteout mistakes, and annotate your document right in the browser.</p>
+    <div class="dropzone" id="dropzone">
+        <input type="file" accept=".pdf" onchange="initEditor(this.files[0])">
+        <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="var(--accent)" style="width: 48px; margin: 0 auto 1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+        <div style="font-family: 'DM Serif Display', serif; font-size: 1.2rem;">Drop a PDF to edit</div>
+    </div>
+</div>
+
+<div class="editor-workspace" id="editorView">
+    <div class="editor-toolbar">
+        <button class="tool-btn active" id="toolText" onclick="setTool('text')">
+            <svg fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25"/></svg> Add Text
+        </button>
+        <button class="tool-btn" id="toolWhiteout" onclick="setTool('whiteout')">
+            <svg fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg> Whiteout (Eraser)
+        </button>
+        
+        <div class="toolbar-divider"></div>
+        <span style="font-size: 0.8rem; color: var(--ink-muted);">Click anywhere on the document to apply</span>
+        
+        <button class="btn-export" onclick="exportPDF()">Export & Download</button>
+    </div>
+
+    <div class="canvas-container" id="canvasContainer">
+        <div class="pdf-page-wrapper" id="pdfWrapper" onclick="handleCanvasClick(event)">
+            <canvas id="pdfCanvas"></canvas>
+        </div>
+
+        <div class="page-controls">
+            <button class="page-btn" id="prevPage" onclick="changePage(-1)">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <span class="page-info" id="pageInfo">Page 1 of 1</span>
+            <button class="page-btn" id="nextPage" onclick="changePage(1)">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let pdfDoc = null;
+    let pageNum = 1;
+    let currentTool = 'text'; // 'text' or 'whiteout'
+    let fileBuffer = null;
+    
+    // Store edits per page: { pageNum: [ { type: 'text', x, y, text }, ... ] }
+    let edits = {}; 
+
+    async function initEditor(file) {
+        if (!file) return;
+        
+        // Save the raw file buffer so we can modify it later
+        fileBuffer = await file.arrayBuffer();
+        
+        // Load into PDF.js for viewing
+        pdfDoc = await pdfjsLib.getDocument({ data: fileBuffer }).promise;
+        
+        document.getElementById('setupView').style.display = 'none';
+        document.getElementById('editorView').style.display = 'flex';
+        
+        renderPage(pageNum);
+    }
+
+    async function renderPage(num) {
+        const page = await pdfDoc.getPage(num);
+        const canvas = document.getElementById('pdfCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('pdfWrapper');
+
+        const viewport = page.getViewport({ scale: 1.5 }); // Higher scale for clearer text
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        wrapper.style.width = `${viewport.width}px`;
+        wrapper.style.height = `${viewport.height}px`;
+
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+        // Update Controls
+        document.getElementById('pageInfo').innerText = `Page ${num} of ${pdfDoc.numPages}`;
+        document.getElementById('prevPage').disabled = num <= 1;
+        document.getElementById('nextPage').disabled = num >= pdfDoc.numPages;
+        
+        // Clear old UI overlays (in a real app, you'd re-render saved edits here)
+        document.querySelectorAll('.overlay-text, .overlay-whiteout').forEach(e => e.remove());
+    }
+
+    function changePage(offset) {
+        if (pageNum + offset >= 1 && pageNum + offset <= pdfDoc.numPages) {
+            pageNum += offset;
+            renderPage(pageNum);
+        }
+    }
+
+    function setTool(tool) {
+        currentTool = tool;
+        document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(tool === 'text' ? 'toolText' : 'toolWhiteout').classList.add('active');
+    }
+
+    function handleCanvasClick(e) {
+        // Don't trigger if they clicked inside an existing text box
+        if(e.target !== document.getElementById('pdfCanvas') && e.target.id !== 'pdfWrapper') return;
+
+        const wrapper = document.getElementById('pdfWrapper');
+        const rect = wrapper.getBoundingClientRect();
+        
+        // Calculate X and Y relative to the PDF Page Wrapper
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (currentTool === 'text') {
+            const el = document.createElement('div');
+            el.className = 'overlay-text';
+            el.contentEditable = true;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.innerText = 'New Text';
+            wrapper.appendChild(el);
+            el.focus();
+            
+            // To make it draggable, you would add pointer event listeners here
+        } 
+        else if (currentTool === 'whiteout') {
+            const el = document.createElement('div');
+            el.className = 'overlay-whiteout';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.width = '150px';
+            el.style.height = '20px';
+            wrapper.appendChild(el);
+        }
+    }
+
+    // THE MAGIC: Merging the UI edits into a real PDF
+    async function exportPDF() {
+        const { PDFDocument, rgb } = PDFLib;
+        
+        // Load the original PDF
+        const pdf = await PDFDocument.load(fileBuffer);
+        const pages = pdf.getPages();
+        const currentPage = pages[pageNum - 1]; // 0-indexed
+
+        const wrapper = document.getElementById('pdfWrapper');
+        
+        // Calculate the ratio between our UI screen and the actual PDF dimensions
+        const scaleX = currentPage.getWidth() / wrapper.offsetWidth;
+        const scaleY = currentPage.getHeight() / wrapper.offsetHeight;
+
+        // 1. Draw all Text Boxes
+        document.querySelectorAll('.overlay-text').forEach(box => {
+            const text = box.innerText;
+            const x = parseInt(box.style.left) * scaleX;
+            // PDF coordinates start from the BOTTOM left, so we invert Y
+            const y = currentPage.getHeight() - (parseInt(box.style.top) * scaleY) - 12; 
+
+            currentPage.drawText(text, {
+                x: x,
+                y: y,
+                size: 14 * scaleX, 
+                color: rgb(0, 0, 0),
+            });
+        });
+
+        // 2. Draw all Whiteouts (Erasers)
+        document.querySelectorAll('.overlay-whiteout').forEach(box => {
+            const x = parseInt(box.style.left) * scaleX;
+            const y = currentPage.getHeight() - (parseInt(box.style.top) * scaleY) - (parseInt(box.style.height)*scaleY);
+            
+            currentPage.drawRectangle({
+                x: x,
+                y: y,
+                width: parseInt(box.style.width) * scaleX,
+                height: parseInt(box.style.height) * scaleY,
+                color: rgb(1, 1, 1), // Pure white
+            });
+        });
+
+        // Serialize and Download
+        const pdfBytes = await pdf.save();
+        const blob = new Blob([pdfBytes], { type: "application/pdf" });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = "edited_sentic.pdf";
+        link.click();
+    }
+</script>
+
+</body>
+</html>
