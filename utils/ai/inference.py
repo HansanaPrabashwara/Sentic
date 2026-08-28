@@ -1,6 +1,6 @@
 from xgboost import XGBClassifier
 import pandas as pd
-from AIFeatureExtractor import AIFeatureExtractor
+from utils.ai.AIFeatureExtractor import AIFeatureExtractor
 import language_tool_python
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 

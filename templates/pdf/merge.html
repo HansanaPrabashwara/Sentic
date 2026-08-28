@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Merge PDF</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/page.css') }}">
+
+    
+</head>
+<body>
+
+{% include 'navbar.html' %}
+
+
+<main>
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/">Home</a>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Merge PDF</span>
+        </div>
+        <h1>Merge PDF</h1>
+        <p>Upload two or more PDF files, drag to reorder them, then merge into a single document — instantly, for free.</p>
+    </div>
+
+    <!-- Drop Zone -->
+    <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" multiple accept=".pdf" onchange="addFiles(this.files)">
+        <div class="dz-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        </div>
+        <div class="dz-title">Drop PDF files here</div>
+        <div class="dz-sub">or <strong>browse to upload</strong> · PDF files only</div>
+    </div>
+
+    <!-- File List -->
+    <div class="files-card" id="filesCard">
+        <div class="files-card-header">
+            <div class="files-card-title">
+                Files
+                <span class="files-count" id="filesCount">0</span>
+            </div>
+            <div class="files-hint">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+                Drag rows to reorder
+            </div>
+        </div>
+        <div class="file-list" id="fileList"></div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions-row" id="actionsRow" style="display:none;">
+        <label class="btn-add">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Add more files
+            <input type="file" multiple accept=".pdf" onchange="addFiles(this.files)">
+        </label>
+
+        <button class="btn-clear" onclick="clearAll()">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            Clear all
+        </button>
+
+        <button class="btn-merge" id="mergeBtn" onclick="mergePDFs()">
+            <span id="mergeBtnText">Merge PDFs</span>
+            <div class="spinner" id="mergeSpinner"></div>
+            <svg id="mergeBtnIcon" fill="none" viewBox="0 0 24 24" stroke-width="2.5" style="width:16px;height:16px;stroke:currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </button>
+    </div>
+
+    <!-- Success Banner -->
+    <div class="success-banner" id="successBanner">
+        <div class="success-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div class="success-text">
+            <strong id="successTitle">Merged successfully!</strong>
+            <span id="successSub"></span>
+        </div>
+        <a class="btn-download" id="downloadLink" href="#" download="merged.pdf">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Download
+        </a>
+    </div>
+
+    <!-- Error Banner -->
+    <div class="error-banner" id="errorBanner">
+        <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        <span id="errorMsg"></span>
+    </div>
+
+    <!-- Info strip -->
+    <div class="info-strip">
+        <div class="info-item">
+            <div class="info-item-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div class="info-item-text">
+                <strong>Privacy first</strong>
+                <span>Files are processed in memory and never stored on our servers.</span>
+            </div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+            </div>
+            <div class="info-item-text">
+                <strong>Any number of files</strong>
+                <span>Merge 2, 10, or 50 PDFs. Reorder them by dragging.</span>
+            </div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div class="info-item-text">
+                <strong>Instant results</strong>
+                <span>Merge happens server-side in seconds. No waiting, no queue.</span>
+            </div>
+        </div>
+    </div>
+</main>
+
+{% include 'footer.html' %}
+
+
+<script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    let files = []; // Array of { file: File, pages: null | number, id: string }
+    let dragSrcIndex = null;
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function uid() {
+        return Math.random().toString(36).slice(2, 9);
+    }
+
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        document.getElementById('errorMsg').textContent = msg;
+        el.style.display = 'flex';
+        setTimeout(() => { el.style.display = 'none'; }, 6000);
+    }
+
+    function hideSuccess() {
+        document.getElementById('successBanner').style.display = 'none';
+    }
+
+    // ── Drop zone events ───────────────────────────────────────────────────────
+    const dz = document.getElementById('dropzone');
+
+    dz.addEventListener('dragover', e => {
+        e.preventDefault();
+        dz.classList.add('dragging');
+    });
+
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragging'));
+
+    dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dragging');
+        const dropped = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+        if (dropped.length === 0) {
+            showError('Only PDF files are accepted.');
+            return;
+        }
+        addFiles(dropped);
+    });
+
+    // ── Add files ──────────────────────────────────────────────────────────────
+    async function addFiles(incoming) {
+        hideSuccess();
+        const newEntries = Array.from(incoming).map(f => ({ file: f, pages: null, id: uid() }));
+        files = [...files, ...newEntries];
+        renderList();
+        // Fetch page counts in background
+        for (const entry of newEntries) {
+            fetchPageCount(entry);
+        }
+    }
+
+    async function fetchPageCount(entry) {
+        try {
+            const fd = new FormData();
+            fd.append('file', entry.file);
+            const res = await fetch('/pdf/info', { method: 'POST', body: fd });
+            if (res.ok) {
+                const data = await res.json();
+                entry.pages = data.page_count;
+                updatePageBadge(entry.id, entry.pages);
+            }
+        } catch (_) { /* silently skip */ }
+    }
+
+    function updatePageBadge(id, pages) {
+        const badge = document.querySelector(`[data-id="${id}"] .page-badge`);
+        if (badge) badge.textContent = pages === 1 ? '1 page' : `${pages} pages`;
+    }
+
+    // ── Render list ────────────────────────────────────────────────────────────
+    function renderList() {
+        const list = document.getElementById('fileList');
+        const card = document.getElementById('filesCard');
+        const actions = document.getElementById('actionsRow');
+        const count = document.getElementById('filesCount');
+        const mergeBtn = document.getElementById('mergeBtn');
+
+        if (files.length === 0) {
+            card.style.display = 'none';
+            actions.style.display = 'none';
+            return;
+        }
+
+        card.style.display = 'block';
+        actions.style.display = 'flex';
+        count.textContent = files.length;
+        mergeBtn.disabled = files.length < 2;
+
+        list.innerHTML = '';
+        files.forEach((entry, i) => {
+            const item = document.createElement('div');
+            item.className = 'file-item';
+            item.draggable = true;
+            item.dataset.id = entry.id;
+            item.dataset.index = i;
+
+            item.innerHTML = `
+                <div class="drag-handle">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/></svg>
+                </div>
+                <div class="file-num">${i + 1}</div>
+                <div class="file-icon">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </div>
+                <div class="file-meta">
+                    <div class="file-name" title="${entry.file.name}">${entry.file.name}</div>
+                    <div class="file-info">
+                        ${formatSize(entry.file.size)}
+                        &nbsp;·&nbsp;
+                        <span class="page-badge">${entry.pages !== null ? (entry.pages === 1 ? '1 page' : entry.pages + ' pages') : '…'}</span>
+                    </div>
+                </div>
+                <button class="remove-btn" onclick="removeFile('${entry.id}')" title="Remove">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            `;
+
+            // Drag-and-drop reorder
+            item.addEventListener('dragstart', e => {
+                dragSrcIndex = i;
+                item.classList.add('dragging-item');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+
+            item.addEventListener('dragend', () => {
+                item.classList.remove('dragging-item');
+                document.querySelectorAll('.file-item').forEach(el => el.classList.remove('drag-over'));
+            });
+
+            item.addEventListener('dragover', e => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                document.querySelectorAll('.file-item').forEach(el => el.classList.remove('drag-over'));
+                item.classList.add('drag-over');
+            });
+
+            item.addEventListener('drop', e => {
+                e.preventDefault();
+                if (dragSrcIndex === null || dragSrcIndex === i) return;
+                const moved = files.splice(dragSrcIndex, 1)[0];
+                files.splice(i, 0, moved);
+                dragSrcIndex = null;
+                renderList();
+                hideSuccess();
+            });
+
+            list.appendChild(item);
+        });
+    }
+
+    // ── Remove / clear ─────────────────────────────────────────────────────────
+    function removeFile(id) {
+        files = files.filter(e => e.id !== id);
+        renderList();
+        hideSuccess();
+    }
+
+    function clearAll() {
+        files = [];
+        renderList();
+        hideSuccess();
+        document.getElementById('errorBanner').style.display = 'none';
+        document.getElementById('fileInput').value = '';
+    }
+
+    // ── Merge ──────────────────────────────────────────────────────────────────
+    async function mergePDFs() {
+        if (files.length < 2) {
+            showError('Please add at least 2 PDF files to merge.');
+            return;
+        }
+
+        hideSuccess();
+        document.getElementById('errorBanner').style.display = 'none';
+
+        const btn = document.getElementById('mergeBtn');
+        const btnText = document.getElementById('mergeBtnText');
+        const spinner = document.getElementById('mergeSpinner');
+        const icon = document.getElementById('mergeBtnIcon');
+
+        btn.disabled = true;
+        btnText.textContent = 'Merging…';
+        spinner.style.display = 'block';
+        icon.style.display = 'none';
+
+        try {
+            const fd = new FormData();
+            files.forEach(entry => fd.append('files', entry.file));
+
+            const res = await fetch('/pdf/merge', { method: 'POST', body: fd });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Server error.' }));
+                throw new Error(err.detail || 'Merge failed.');
+            }
+
+            const totalPages = res.headers.get('X-Total-Pages') || '?';
+            const fileCount = res.headers.get('X-File-Count') || files.length;
+
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+
+            const dl = document.getElementById('downloadLink');
+            dl.href = url;
+            dl.download = 'merged.pdf';
+
+            document.getElementById('successTitle').textContent = `Merged ${fileCount} files successfully!`;
+            document.getElementById('successSub').textContent = `${totalPages} total pages · Click Download to save your file.`;
+
+            const banner = document.getElementById('successBanner');
+            banner.style.display = 'flex';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btn.disabled = files.length < 2;
+            btnText.textContent = 'Merge PDFs';
+            spinner.style.display = 'none';
+            icon.style.display = 'block';
+        }
+    }
+</script>
+
+</body>
+</html>

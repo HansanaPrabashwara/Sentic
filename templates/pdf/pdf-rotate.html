@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Remove PDF Pages</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/page.css') }}">
+</head>
+<body>
+
+{% include 'navbar.html' %}
+
+
+<main>
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/">Home</a>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Rotate PDF Pages</span>
+        </div>
+        <h1>Rotate PDF Pages</h1>
+        <p>Rotate individual pages — then download your edited document instantly.</p>
+    </div>
+
+    <!-- Drop Zone -->
+    <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".pdf" onchange="loadPDF(this.files[0])">
+        <div class="dz-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        </div>
+        <div class="dz-title">Drop a PDF here</div>
+        <div class="dz-sub">or <strong>browse to upload</strong> · One PDF at a time</div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-state" id="loadingState">
+        <div class="loading-ring"></div>
+        <p>Loading your PDF and rendering page previews…</p>
+    </div>
+
+    <!-- Workspace -->
+    <div class="workspace" id="workspace">
+
+        <!-- File info bar -->
+        <div class="file-info-bar">
+            <div class="fi-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="fi-meta">
+                <div class="fi-name" id="fiName">document.pdf</div>
+                <div class="fi-detail" id="fiDetail"></div>
+            </div>
+            <button class="btn-change" onclick="resetTool()">Change file</button>
+        </div>
+
+        <!-- Rotate toolbar -->
+        <div class="selection-toolbar" id="rotateToolbar">
+            <span class="toolbar-label">Rotate pages</span>
+            <span class="rotated-count zero" id="rotatedCount">0 rotated</span>
+            <button class="toolbar-btn" onclick="rotateAll(90)">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                All +90°
+            </button>
+            <button class="toolbar-btn" onclick="rotateAll(270)">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" style="transform:scaleX(-1)"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                All −90°
+            </button>
+            <button class="toolbar-btn" onclick="clearRotations()">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                Reset all
+            </button>
+        </div>
+
+        <!-- Page grid -->
+        <div class="pages-grid-wrap">
+            <div class="pages-grid-header">
+                <span class="pages-grid-title">Page Previews</span>
+                <span class="pages-grid-hint" id="gridHint">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" style="width:13px;height:13px;stroke:var(--ink-muted)"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg> 
+                        Use ↺ ↻ buttons on each page to rotate
+                </span>
+            </div>
+            <div class="pages-grid" id="pagesGrid"></div>
+        </div>
+
+        <!-- Actions bar -->
+        <div class="actions-bar">
+            <div class="action-summary" id="actionSummary">Select ↺ ↻ buttons on each page to rotate.</div>
+
+            <!-- Rotate button -->
+            <button class="btn-action btn-rotate-action" id="rotateBtn" onclick="applyRotations()" disabled>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" id="rotateBtnIcon"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                <span id="rotateBtnText">Apply rotations</span>
+                <div class="spinner" id="rotateSpinner"></div>
+            </button>
+        </div>
+
+        <!-- Success Banner -->
+        <div class="success-banner" id="successBanner">
+            <div class="success-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="success-text">
+                <strong id="successTitle">Done!</strong>
+                <span id="successSub"></span>
+            </div>
+            <a class="btn-download" id="downloadLink" href="#" download="edited.pdf">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                Download
+            </a>
+        </div>
+
+        <!-- Error Banner -->
+        <div class="error-banner" id="errorBanner">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+            <span id="errorMsg">An error occurred.</span>
+        </div>
+
+    </div><!-- /workspace -->
+
+    <div class="info-strip">
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
+            <div class="info-item-text"><strong>Private by design</strong><span>Your PDF is processed in memory and never saved to disk.</span></div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6z"/></svg></div>
+            <div class="info-item-text"><strong>Visual page picker</strong><span>See rendered previews — click to mark, hover to rotate.</span></div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/></svg></div>
+            <div class="info-item-text"><strong>Range support</strong><span>Type ranges like "3-7, 12" to mark multiple pages at once.</span></div>
+        </div>
+    </div>
+</main>
+
+{% include 'footer.html' %}
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // ── State ──────────────────────────────────────────────────────────────────
+    let currentFile = null;
+    let totalPages  = 0;
+    let pageRotations = {};               // { pageNum: cumulativeDegrees }  1-based
+    let pdfDoc      = null;
+    let currentMode = 'remove';           // 'remove' | 'rotate'
+
+    // ── Drop zone ──────────────────────────────────────────────────────────────
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragging'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragging'));
+    dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragging');
+        const f = e.dataTransfer.files[0];
+        if (f && f.name.toLowerCase().endsWith('.pdf')) loadPDF(f);
+        else showError('Please drop a PDF file.');
+    });
+
+    // ── Mode switching ─────────────────────────────────────────────────────────
+
+    // ── Load PDF ───────────────────────────────────────────────────────────────
+    async function loadPDF(file) {
+        if (!file) return;
+        currentFile   = file;
+        markedPages   = new Set();
+        pageRotations = {};
+
+        dz.style.display = 'none';
+        document.getElementById('loadingState').style.display = 'flex';
+        document.getElementById('workspace').style.display    = 'none';
+        hideSuccess(); hideError();
+
+        try {
+            const buf = await file.arrayBuffer();
+            pdfDoc     = await pdfjsLib.getDocument({ data: buf }).promise;
+            totalPages = pdfDoc.numPages;
+
+            document.getElementById('fiName').textContent   = file.name;
+            document.getElementById('fiDetail').textContent =
+                `${totalPages} page${totalPages !== 1 ? 's' : ''} · ${(file.size / 1024).toFixed(1)} KB`;
+
+            buildGrid();
+            // updateUI();
+
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('workspace').style.display    = 'block';
+
+            for (let i = 1; i <= totalPages; i++) renderThumb(i);
+
+        } catch (err) {
+            console.error(err);
+            document.getElementById('loadingState').style.display = 'none';
+            dz.style.display = 'block';
+            showError('Could not read the PDF. Make sure it is a valid, non-encrypted file.');
+        }
+    }
+
+    // ── Build grid ─────────────────────────────────────────────────────────────
+    function buildGrid() {
+        const grid = document.getElementById('pagesGrid');
+        grid.innerHTML = '';
+
+        for (let i = 1; i <= totalPages; i++) {
+            const card = document.createElement('div');
+            card.className    = 'page-card';
+            card.dataset.page = i;
+
+            card.innerHTML = `
+                <div class="page-thumb" id="thumb-${i}">
+                    <div class="thumb-placeholder">
+                        <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    </div>
+                    <!-- removal overlay -->
+                
+                    <!-- rotation badge -->
+                    <div class="rotation-badge" id="badge-${i}">0°</div>
+                    <!-- rotate buttons -->
+                    <div class="rotate-controls">
+                        <button class="rot-btn" title="Rotate −90°" onclick="rotatePage(event, ${i}, 270)">
+                            <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5" style="transform:scaleX(-1)"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                        </button>
+                        <button class="rot-btn" title="Rotate +90°" onclick="rotatePage(event, ${i}, 90)">
+                            <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <span class="page-label" id="label-${i}">Page ${i}</span>`;
+
+            // click = toggle removal in remove mode, nothing in rotate mode (rotate buttons handle it)
+            card.addEventListener('click', () => {
+                if (currentMode === 'remove') togglePage(i);
+            });
+
+            grid.appendChild(card);
+        }
+    }
+
+    // ── Render thumbnail ───────────────────────────────────────────────────────
+    async function renderThumb(pageNum) {
+        try {
+            const page  = await pdfDoc.getPage(pageNum);
+            const thumb = document.getElementById(`thumb-${pageNum}`);
+            if (!thumb) return;
+
+            const vp0  = page.getViewport({ scale: 1 });
+            const scale = thumb.offsetWidth > 0
+                ? (thumb.offsetWidth / vp0.width) * window.devicePixelRatio
+                : 0.5;
+
+            const viewport = page.getViewport({ scale });
+            const canvas   = document.createElement('canvas');
+            canvas.width   = viewport.width;
+            canvas.height  = viewport.height;
+            canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);transform-origin:center center;';
+            canvas.id = `canvas-${pageNum}`;
+
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+            const placeholder = thumb.querySelector('.thumb-placeholder');
+            if (placeholder) placeholder.remove();
+            thumb.insertBefore(canvas, thumb.firstChild);
+
+            // Apply any existing rotation
+            applyCanvasRotation(pageNum);
+        } catch (_) { /* keep placeholder */ }
+    }
+
+    // ── Apply CSS rotation to canvas preview ──────────────────────────────────
+    function applyCanvasRotation(pageNum) {
+        const canvas = document.getElementById(`canvas-${pageNum}`);
+        if (!canvas) return;
+        const deg = pageRotations[pageNum] || 0;
+        // For 90/270 we also scale down so the rotated page fits the fixed-size thumb
+        const isLandscape = deg === 90 || deg === 270;
+        const scale = isLandscape ? 0.72 : 1;
+        canvas.style.transform = `rotate(${deg}deg) scale(${scale})`;
+    }
+
+    // ── Rotate a single page ───────────────────────────────────────────────────
+    function rotatePage(event, pageNum, addDeg) {
+        event.stopPropagation(); // don't trigger card click
+
+        const current = pageRotations[pageNum] || 0;
+        const next    = (current + addDeg) % 360;
+
+        if (next === 0) {
+            delete pageRotations[pageNum];
+        } else {
+            pageRotations[pageNum] = next;
+        }
+
+        applyCanvasRotation(pageNum);
+        refreshRotationCard(pageNum);
+        updateUI();
+        hideSuccess();
+    }
+
+    function refreshRotationCard(pageNum) {
+        const card  = document.querySelector(`.page-card[data-page="${pageNum}"]`);
+        const badge = document.getElementById(`badge-${pageNum}`);
+        const label = document.getElementById(`label-${pageNum}`);
+        if (!card || !badge) return;
+
+        const deg = pageRotations[pageNum] || 0;
+        const hasRotation = deg !== 0;
+
+        card.classList.toggle('rotated', hasRotation);
+        badge.textContent = `${deg}°`;
+
+        // Update label
+    
+        if (hasRotation) {
+            label.textContent = `Page ${pageNum} · ${deg}°`;
+        } else {
+            label.textContent = `Page ${pageNum}`;
+        }
+    }
+
+    // ── Rotate all pages ───────────────────────────────────────────────────────
+    function rotateAll(deg) {
+        for (let i = 1; i <= totalPages; i++) {
+            const current = pageRotations[i] || 0;
+            const next    = (current + deg) % 360;
+            if (next === 0) delete pageRotations[i];
+            else pageRotations[i] = next;
+            applyCanvasRotation(i);
+            refreshRotationCard(i);
+        }
+        updateUI();
+        hideSuccess();
+    }
+
+    function clearRotations() {
+        pageRotations = {};
+        for (let i = 1; i <= totalPages; i++) {
+            applyCanvasRotation(i);
+            refreshRotationCard(i);
+        }
+        updateUI();
+        hideSuccess();
+    }
+
+    // ── Remove mode toggles ────────────────────────────────────────────────────
+    function togglePage(n) {
+        markedPages.has(n) ? markedPages.delete(n) : markedPages.add(n);
+        refreshRemoveCard(n);
+        updateUI();
+        hideSuccess();
+    }
+
+    function refreshRemoveCard(n) {
+        const card = document.querySelector(`.page-card[data-page="${n}"]`);
+        if (card) card.classList.toggle('marked', markedPages.has(n));
+        refreshRotationCard(n); // keep label in sync
+    }
+
+    function selectAll()      { for (let i = 1; i <= totalPages; i++) markedPages.add(i);  refreshAll(); updateUI(); hideSuccess(); }
+    function clearSelection() { markedPages.clear(); refreshAll(); updateUI(); hideSuccess(); }
+    function refreshAll()     { for (let i = 1; i <= totalPages; i++) { refreshRemoveCard(i); } }
+
+  
+
+    // ── Update summary UI ──────────────────────────────────────────────────────
+    function updateUI() {
+        
+        const rCount = Object.keys(pageRotations).length;
+
+        const badge = document.getElementById('rotatedCount');
+        badge.textContent = `${rCount} rotated`;
+        badge.classList.toggle('zero', rCount === 0);
+
+        const summary = document.getElementById('actionSummary');
+        if (rCount === 0)
+            summary.innerHTML = 'Hover over a page and click <strong>↺</strong> or <strong>↻</strong> to rotate it.';
+        else
+            summary.innerHTML = `<strong>${rCount} page${rCount !== 1 ? 's' : ''}</strong> will be rotated on download.`;
+
+        const btn = document.getElementById('rotateBtn');
+        btn.disabled = rCount === 0;
+        document.getElementById('rotateBtnText').textContent =
+            rCount > 0 ? `Apply ${rCount} rotation${rCount !== 1 ? 's' : ''}` : 'Apply Rotations';
+        
+    }
+
+ 
+
+    // ── Apply rotations via /pdf/edit ──────────────────────────────────────────
+    async function applyRotations() {
+        const rotCount = Object.keys(pageRotations).length;
+        if (!currentFile || rotCount === 0) return;
+        hideSuccess(); hideError();
+
+        const btn     = document.getElementById('rotateBtn');
+        const spinner = document.getElementById('rotateSpinner');
+        const icon    = document.getElementById('rotateBtnIcon');
+        const btnText = document.getElementById('rotateBtnText');
+
+        btn.disabled          = true;
+        spinner.style.display = 'block';
+        icon.style.display    = 'none';
+        btnText.textContent   = 'Processing…';
+
+        try {
+            // Build operations array — one rotate op per modified page (0-based index)
+            const ops = Object.entries(pageRotations).map(([pageNum, angle]) => ({
+                type:  'rotate',
+                page:  parseInt(pageNum, 10) - 1,   // convert to 0-based for backend
+                angle: angle
+            }));
+
+            const fd = new FormData();
+            fd.append('file', currentFile);
+            fd.append('operations', JSON.stringify(ops));
+
+            const res = await fetch('/pdf/edit', { method: 'POST', body: fd });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Server error.' }));
+                throw new Error(err.detail || 'Failed to rotate pages.');
+            }
+
+            triggerDownload(await res.blob(),
+                currentFile.name.replace(/\.pdf$/i, '_rotated.pdf'),
+                `${rotCount} page${rotCount !== 1 ? 's' : ''} rotated successfully!`,
+                'Your rotations have been applied permanently.'
+            );
+
+            // Reset rotation state
+            // clearRotations();
+
+        } catch (err) { (err.message); }
+        finally {
+            spinner.style.display = 'none';
+            icon.style.display    = 'inline';
+            btn.disabled          = false;
+            btnText.textContent = 'Merge PDFs';
+            spinner.style.display = 'none';
+            icon.style.display = 'block';
+        }
+    }
+
+    // ── Download helper ────────────────────────────────────────────────────────
+    function triggerDownload(blob, filename, title, sub) {
+        const url = URL.createObjectURL(blob);
+        const dl  = document.getElementById('downloadLink');
+        dl.href     = url;
+        dl.download = filename;
+
+        document.getElementById('successTitle').textContent = title;
+        document.getElementById('successSub').textContent   = sub + ' Click Download to save.';
+
+        const banner = document.getElementById('successBanner');
+        banner.style.display = 'flex';
+        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // ── Reset ──────────────────────────────────────────────────────────────────
+    function resetTool() {
+        currentFile = null; totalPages = 0;
+        markedPages = new Set(); pageRotations = {};
+        pdfDoc = null;
+        document.getElementById('pagesGrid').innerHTML = '';
+        document.getElementById('fileInput').value    = '';
+        document.getElementById('workspace').style.display = 'none';
+        dz.style.display = 'block';
+        hideSuccess(); hideError();
+    }
+
+    // ── Banners ────────────────────────────────────────────────────────────────
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        document.getElementById('errorMsg').textContent = msg;
+        el.style.display = 'flex';
+        setTimeout(() => { el.style.display = 'none'; }, 7000);
+    }
+    function hideError()   { document.getElementById('errorBanner').style.display   = 'none'; }
+    function hideSuccess() { document.getElementById('successBanner').style.display = 'none'; }
+
+</script>
+
+</body>
+</html>

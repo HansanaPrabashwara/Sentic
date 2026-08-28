@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Protect PDF</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/page.css') }}">
+
+</head>
+<body>
+
+{% include 'navbar.html' %}
+
+
+<main>
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/">Home</a>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Protect PDF</span>
+        </div>
+        <h1>Protect PDF</h1>
+        <p>Encrypt your PDF document with a strong password to prevent unauthorized access.</p>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".pdf" onchange="handleFile(this.files[0])">
+        <div class="dz-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+        </div>
+        <div class="dz-title">Drop your PDF here</div>
+        <div class="dz-sub">or <strong>browse to upload</strong></div>
+    </div>
+
+    <div class="workspace" id="workspace">
+        
+        <div class="file-item">
+            <div class="file-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="file-meta">
+                <div class="file-name" id="fileName">document.pdf</div>
+                <div class="file-info" id="fileSize">0 KB</div>
+            </div>
+            <button class="btn-change" onclick="resetUI()">Change file</button>
+        </div>
+
+        <div class="password-card">
+            <div class="password-card-title">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+                Set Encryption Password
+            </div>
+            <div class="form-grid">
+                <div class="input-group">
+                    <label for="pass1">Password</label>
+                    <input type="password" id="pass1" class="input-control" placeholder="Enter a strong password" oninput="checkInputs()">
+                </div>
+                <div class="input-group">
+                    <label for="pass2">Repeat Password</label>
+                    <input type="password" id="pass2" class="input-control" placeholder="Confirm your password" oninput="checkInputs()">
+                </div>
+            </div>
+        </div>
+
+        <div class="actions-row">
+            <button class="btn-primary" id="encryptBtn" onclick="encryptPDF()" disabled>
+                <span id="encryptBtnText">Protect PDF</span>
+                <div class="spinner" id="encryptSpinner"></div>
+                <svg id="encryptBtnIcon" fill="none" viewBox="0 0 24 24" stroke-width="2.5" style="width:18px;height:18px;stroke:currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+        </div>
+
+        <div class="success-banner" id="successBanner">
+        <div class="success-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div class="success-text">
+            <strong id="successTitle">Encrypted Successfully!</strong>
+            <span id="successSub"></span>
+        </div>
+        <a class="btn-download" id="downloadLink" href="#" download="merged.pdf">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Download
+        </a>
+    </div>
+
+        <div class="error-banner" id="errorBanner">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+            <span id="errorMsg"></span>
+        </div>
+
+    </div>
+
+    <div class="info-strip">
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
+            <div class="info-item-text">
+                <strong>AES-256 Encryption</strong>
+                <span>We use banking-grade encryption algorithms to secure your document.</span>
+            </div>
+        </div>
+        <div class="info-item">
+            <div class="info-item-icon"><svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg></div>
+            <div class="info-item-text">
+                <strong>Zero Storage</strong>
+                <span>Files are processed in memory and instantly destroyed after encryption.</span>
+            </div>
+        </div>
+    </div>
+</main>
+
+{% include 'footer.html' %}
+
+
+<script>
+    let currentFile = null;
+
+    // Helpers
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        document.getElementById('errorMsg').textContent = msg;
+        el.style.display = 'flex';
+        setTimeout(() => { el.style.display = 'none'; }, 6000);
+    }
+
+    function hideSuccess() {
+        document.getElementById('successBanner').style.display = 'none';
+    }
+
+    // Drop zone events
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragging'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragging'));
+    dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragging');
+        const file = e.dataTransfer.files[0];
+        if (file && file.name.toLowerCase().endsWith('.pdf')) {
+            handleFile(file);
+        } else {
+            showError('Please drop a valid PDF file.');
+        }
+    });
+
+    // Handle File Selection
+    function handleFile(file) {
+        if (!file) return;
+        currentFile = file;
+        
+        document.getElementById('fileName').textContent = file.name;
+        document.getElementById('fileSize').textContent = formatSize(file.size);
+        
+        document.getElementById('dropzone').style.display = 'none';
+        document.getElementById('workspace').style.display = 'block';
+        
+        // Reset passwords
+        document.getElementById('pass1').value = '';
+        document.getElementById('pass2').value = '';
+        checkInputs();
+        hideSuccess();
+    }
+
+    // Reset UI
+    function resetUI() {
+        currentFile = null;
+        document.getElementById('fileInput').value = '';
+        document.getElementById('workspace').style.display = 'none';
+        document.getElementById('dropzone').style.display = 'block';
+        document.getElementById('errorBanner').style.display = 'none';
+        hideSuccess();
+    }
+
+    // Validate inputs
+    function checkInputs() {
+        const pass1 = document.getElementById('pass1').value;
+        const pass2 = document.getElementById('pass2').value;
+        const btn = document.getElementById('encryptBtn');
+        
+        // Enable button only if both fields have something and they match
+        if (pass1.length > 0 && pass1 === pass2) {
+            btn.disabled = false;
+        } else {
+            btn.disabled = true;
+        }
+    }
+
+    // Submit to Backend
+    async function encryptPDF() {
+        const pass1 = document.getElementById('pass1').value;
+        const pass2 = document.getElementById('pass2').value;
+
+        if (pass1 !== pass2) {
+            showError("Passwords do not match.");
+            return;
+        }
+        if (pass1.length < 3) {
+            showError("Password is too short.");
+            return;
+        }
+
+        hideSuccess();
+        document.getElementById('errorBanner').style.display = 'none';
+
+        const btn = document.getElementById('encryptBtn');
+        const btnText = document.getElementById('encryptBtnText');
+        const spinner = document.getElementById('encryptSpinner');
+        const icon = document.getElementById('encryptBtnIcon');
+
+        btn.disabled = true;
+        btnText.textContent = 'Encrypting…';
+        spinner.style.display = 'block';
+        icon.style.display = 'none';
+
+        try {
+            const fd = new FormData();
+            fd.append('file', currentFile);
+            fd.append('password', pass1);
+
+            const res = await fetch('/pdf/encrypt', { method: 'POST', body: fd });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Server error.' }));
+                throw new Error(err.detail || 'Encryption failed.');
+            }
+
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            
+            const dl = document.getElementById('downloadLink');
+            dl.href = url;
+            dl.download = currentFile.name.replace('.pdf', '_protected.pdf');
+
+            const banner = document.getElementById('successBanner');
+            banner.style.display = 'flex';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            // Clear passwords for security after successful encryption
+            document.getElementById('pass1').value = '';
+            document.getElementById('pass2').value = '';
+
+        } catch (err) {
+            showError(err.message);
+            btn.disabled = false;
+        } finally {
+            btnText.textContent = 'Protect PDF';
+            spinner.style.display = 'none';
+            icon.style.display = 'block';
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -524,7 +524,7 @@
         resultBox.style.display = 'none';
 
         try {
-            const response = await fetch('/predict', {
+            const response = await fetch('/ai/predict', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text: textInput })

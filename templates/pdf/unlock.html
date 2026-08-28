@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentic — Protect PDF</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/page.css') }}">    
+
+</head>
+<body>
+
+{% include 'navbar.html' %}
+
+
+<main>
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/">Home</a>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Unlock PDF</span>
+        </div>
+        <h1>Unlock PDF</h1>
+        <p>Unlock your PDF document.</p>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".pdf" onchange="handleFile(this.files[0])">
+        <div class="dz-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        </div>
+        <div class="dz-title">Drop your PDF here</div>
+        <div class="dz-sub">or <strong>browse to upload</strong></div>
+    </div>
+
+    <div class="workspace" id="workspace">
+        
+        <div class="file-item">
+            <div class="file-icon">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="file-meta">
+                <div class="file-name" id="fileName">document.pdf</div>
+                <div class="file-info" id="fileSize">0 KB</div>
+            </div>
+            <button class="btn-change" onclick="resetUI()">Change file</button>
+        </div>
+
+        <div class="password-card" id="password-card">
+            <div class="password-card-title">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+                A user password is required to open this document
+            </div>
+            <div class="form-grid">
+                <div class="input-group">
+            <label for="pass1">Password</label>
+            <div class="password-wrapper">
+                <input type="password" id="pass1" class="input-control" placeholder="Enter the password" oninput="checkInputs()">
+                
+                <button type="button" class="toggle-password-btn" onclick="toggleVisibility('pass1', this)" aria-label="Toggle password visibility">
+                    <svg class="eye-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+            </div>
+        </div>
+
+        <div class="actions-row">
+            <button class="btn-primary" id="encryptBtn" onclick="unlockPDF()" disabled>
+                <span id="encryptBtnText">Unlock PDF</span>
+                <div class="spinner" id="encryptSpinner"></div>
+                <svg id="encryptBtnIcon" fill="none" viewBox="0 0 24 24" stroke-width="2.5" style="width:18px;height:18px;stroke:currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+        </div>
+
+        <div class="success-banner" id="successBanner">
+        <div class="success-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div class="success-text">
+            <strong id="successTitle">Unlocked Successfully!</strong>
+            <span id="successSub"></span>
+        </div>
+        <a class="btn-download" id="downloadLink" href="#" download="merged.pdf">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Download
+        </a>
+    </div>
+
+        <div class="error-banner" id="errorBanner">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+            <span id="errorMsg"></span>
+        </div>
+
+    </div>
+
+   <div class="info-strip">
+    <div class="info-item">
+        <div class="info-item-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+            </svg>
+        </div>
+        <div class="info-item-text">
+            <strong>Smart Decryption</strong>
+            <span>Instantly strips user passwords and removes printing or copying restrictions.</span>
+        </div>
+    </div>
+    <div class="info-item">
+        <div class="info-item-icon">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+            </svg>
+        </div>
+        <div class="info-item-text">
+            <strong>Zero Storage</strong>
+            <span>Files are processed securely in memory and instantly destroyed after unlocking.</span>
+        </div>
+    </div>
+</div>
+</main>
+
+{% include 'footer.html' %}
+
+<script>
+    let currentFile = null;
+    let password_required = false;
+    let encrypted = true;
+
+    function toggleVisibility(inputId, buttonElement) {
+        const input = document.getElementById(inputId);
+        const svg = buttonElement.querySelector('svg');
+
+        // The two SVG paths we want to swap between
+        const eyeOpen = `
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        `;
+        const eyeClosed = `
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+        `;
+
+        if (input.type === "password") {
+            input.type = "text";
+            svg.innerHTML = eyeClosed;
+        } else {
+            input.type = "password";
+            svg.innerHTML = eyeOpen;
+        }
+    }
+
+    // Helpers
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorBanner');
+        document.getElementById('errorMsg').textContent = msg;
+        el.style.display = 'flex';
+        setTimeout(() => { el.style.display = 'none'; }, 6000);
+    }
+
+    function hideSuccess() {
+        document.getElementById('successBanner').style.display = 'none';
+    }
+
+    // Drop zone events
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragging'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragging'));
+    dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragging');
+        const file = e.dataTransfer.files[0];
+        if (file && file.name.toLowerCase().endsWith('.pdf')) {
+            handleFile(file);
+        } else {
+            showError('Please drop a valid PDF file.');
+        }
+    });
+
+    // Handle File Selection
+    async function handleFile(file) {
+        if (!file) return;
+        currentFile = file;
+
+        const fd = new FormData();
+        fd.append('file', currentFile);
+
+        try {
+            const res = await fetch('/pdf/is-pw-required', { method: 'POST', body: fd });
+            
+            // Parse the stream exactly ONCE, regardless of success or failure
+            const data = await res.json().catch(() => ({ detail: 'Failed to parse server response.' }));
+
+            password_required = data.password_required
+            encrypted =  data.is_encrypted
+            
+            
+            // Now check if the HTTP status is an error (e.g., 400, 500)
+            if (!res.ok) {
+                // Throw the error using the data we already parsed
+                throw new Error(data.detail || 'Encryption/Decryption failed.');
+            }
+            
+            // If we make it here, the request was successful
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatSize(file.size);
+            
+            document.getElementById('dropzone').style.display = 'none';
+            document.getElementById('workspace').style.display = 'block';
+            
+            document.getElementById('password-card').style.display = 'none';
+
+            if(!data.is_encrypted){
+                showError("The file is not encrypted");
+                document.getElementById('encryptBtn').style.display = 'none';
+            }
+            
+            // Reset passwords
+            document.getElementById('pass1').value = '';
+            
+            console.log(data); // The parsed JSON from the server
+            if(data.password_required){
+                document.getElementById('password-card').style.display = 'block';
+                checkInputs();
+            }
+            hideSuccess();
+
+        } catch (error) {
+            // Catch any network errors or the manual error we threw above
+            alert(error.message);
+            console.error("File handling error:", error);
+        }
+    }
+
+    // Reset UI
+    function resetUI() {
+        currentFile = null;
+        document.getElementById('fileInput').value = '';
+        document.getElementById('workspace').style.display = 'none';
+        document.getElementById('dropzone').style.display = 'block';
+        document.getElementById('errorBanner').style.display = 'none';
+        document.getElementById('encryptBtn').style.display = 'block'
+        hideSuccess();
+    }
+
+    // Validate inputs
+    function checkInputs() {
+        const pass1 = document.getElementById('pass1').value;
+        const btn = document.getElementById('encryptBtn');
+        
+        // Enable button only if both fields have something and they match
+        if (pass1.length > 0) {
+            btn.disabled = false;
+        } else {
+            btn.disabled = true;
+        }
+    }
+
+    // Submit to Backend
+    async function unlockPDF() {
+        const pass1 = document.getElementById('pass1').value;
+
+        hideSuccess();
+        document.getElementById('errorBanner').style.display = 'none';
+
+        const btn = document.getElementById('encryptBtn');
+        const btnText = document.getElementById('encryptBtnText');
+        const spinner = document.getElementById('encryptSpinner');
+        const icon = document.getElementById('encryptBtnIcon');
+        const pw = document.getElementById('password-card');
+
+        btn.disabled = true;
+        btnText.textContent = 'Unlocking…';
+        spinner.style.display = 'block';
+        icon.style.display = 'none';
+
+        try {
+            const fd = new FormData();
+            fd.append('file', currentFile);
+            fd.append('password', pass1);
+
+            const res = await fetch('/pdf/unlock', { method: 'POST', body: fd });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Server error.' }));
+                throw new Error(err.detail || 'Encryption failed.');
+            }
+
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            
+            const dl = document.getElementById('downloadLink');
+            dl.href = url;
+            dl.download = currentFile.name.replace('.pdf', '_protected.pdf');
+
+            const banner = document.getElementById('successBanner');
+            banner.style.display = 'flex';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            // Clear passwords for security after successful encryption
+            document.getElementById('pass1').value = '';
+            pw.style.display = 'none';
+
+        } catch (err) {
+            showError(err.message);
+            btn.disabled = false;
+        } finally {
+            // btnText.textContent = 'Unlock PDF';
+            spinner.style.display = 'none';
+            icon.style.display = 'block';
+        }
+    }
+</script>
+
+</body>
+</html>

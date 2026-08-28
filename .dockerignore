@@ -1,0 +1,23 @@
+# Git
+.git
+.gitignore
+
+# Virtual Environments (This is usually the 1GB culprit!)
+venv/
+env/
+.venv/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Local Test Files
+*.pdf
+*.docx
+
+# AWS SAM / Docker cache
+.aws-sam/
+.cache/

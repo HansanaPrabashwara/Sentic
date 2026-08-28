@@ -1,7 +1,7 @@
 import pandas as pd
 from multiprocessing import Pool, cpu_count
 from tqdm import tqdm
-from AIFeatureExtractor import AIFeatureExtractor
+from utils.ai.AIFeatureExtractor import AIFeatureExtractor
 import language_tool_python
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 import nltk

@@ -6,87 +6,10 @@
     <title>Sentic — Remove PDF Pages</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/page.css') }}">
+
     <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        :root {
-            --ink: #0e0e11;
-            --ink-mid: #4a4a56;
-            --ink-muted: #9898a8;
-            --surface: #fafaf8;
-            --card: #ffffff;
-            --border: rgba(0,0,0,0.08);
-            --border-strong: rgba(0,0,0,0.18);
-            --accent: #3d3aff;
-            --accent-soft: #eeeeff;
-            --red: #e84040;
-            --red-mid: #c93030;
-            --red-soft: rgba(232,64,64,0.09);
-            --red-border: rgba(232,64,64,0.25);
-            --green: #0fa86e;
-            --green-soft: rgba(15,168,110,0.09);
-        }
-        body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
 
-        nav { position: sticky; top: 0; z-index: 100; background: rgba(250,250,248,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; }
-        .logo { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
-        .logo span { color: var(--accent); }
-        .nav-back { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; color: var(--ink-mid); font-size: 0.875rem; font-weight: 500; padding: 0.4rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); transition: background 0.15s; }
-        .nav-back:hover { background: #f0f0ee; }
-        .nav-back svg { width: 14px; height: 14px; stroke: currentColor; }
-
-        main { flex: 1; max-width: 980px; margin: 0 auto; width: 100%; padding: 3rem 1.5rem 5rem; }
-
-        .breadcrumb { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 1rem; }
-        .breadcrumb a { color: var(--ink-muted); text-decoration: none; transition: color 0.15s; }
-        .breadcrumb a:hover { color: var(--accent); }
-        .breadcrumb svg { width: 12px; height: 12px; stroke: var(--ink-muted); }
-        .page-header { margin-bottom: 2.25rem; }
-        .page-header h1 { font-family: 'DM Serif Display', serif; font-size: 2.2rem; letter-spacing: -0.03em; color: var(--ink); margin-bottom: 0.45rem; }
-        .page-header p { color: var(--ink-mid); font-size: 0.975rem; line-height: 1.65; }
-
-        /* DROP ZONE */
-        .dropzone { border: 2px dashed var(--border-strong); border-radius: 20px; background: var(--card); padding: 3rem 2rem; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; margin-bottom: 1.5rem; position: relative; }
-        .dropzone:hover, .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
-        .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-        .dz-icon { width: 52px; height: 52px; background: var(--accent-soft); border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
-        .dz-icon svg { width: 26px; height: 26px; stroke: var(--accent); }
-        .dz-title { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--ink); margin-bottom: 0.35rem; }
-        .dz-sub { font-size: 0.85rem; color: var(--ink-muted); }
-        .dz-sub strong { color: var(--accent); font-weight: 600; }
-
-        /* LOADING */
-        .loading-state { display: none; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem; background: var(--card); border: 1px solid var(--border); border-radius: 20px; margin-bottom: 1.5rem; text-align: center; }
-        .loading-ring { width: 44px; height: 44px; border: 3px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .loading-state p { font-size: 0.9rem; color: var(--ink-mid); }
-
-        /* WORKSPACE */
-        .workspace { display: none; }
-
-        /* FILE INFO BAR */
-        .file-info-bar { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.4rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
-        .fi-icon { width: 40px; height: 40px; background: var(--red-soft); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .fi-icon svg { width: 20px; height: 20px; stroke: var(--red); }
-        .fi-meta { flex: 1; min-width: 0; }
-        .fi-name { font-size: 0.925rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .fi-detail { font-size: 0.775rem; color: var(--ink-muted); margin-top: 0.15rem; }
-        .btn-change { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.9rem; font-family: 'DM Sans', sans-serif; font-size: 0.825rem; font-weight: 500; color: var(--ink-mid); cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
-        .btn-change:hover { background: #f0f0ee; }
-
-        /* SELECTION TOOLBAR */
-        .selection-toolbar { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
-        .toolbar-label { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); margin-right: 0.25rem; }
-        .selected-count { background: var(--red-soft); border: 1px solid var(--red-border); color: var(--red); font-size: 0.78rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 999px; transition: all 0.2s; }
-        .selected-count.zero { background: var(--surface); border-color: var(--border); color: var(--ink-muted); }
-        .toolbar-btn { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.85rem; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500; color: var(--ink-mid); cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; gap: 0.35rem; }
-        .toolbar-btn:hover { background: #f0f0ee; border-color: var(--border-strong); }
-        .toolbar-btn svg { width: 13px; height: 13px; stroke: currentColor; }
-        .range-row { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; flex-wrap: wrap; }
-        .range-input { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.75rem; width: 160px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
-        .range-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(61,58,255,0.1); }
-        .range-input::placeholder { color: var(--ink-muted); }
-        .btn-range-apply { background: var(--accent-soft); border: 1px solid rgba(61,58,255,0.2); border-radius: 8px; padding: 0.4rem 0.85rem; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--accent); cursor: pointer; transition: background 0.15s; }
-        .btn-range-apply:hover { background: #dddeff; }
 
         /* PAGE GRID */
         .pages-grid-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; margin-bottom: 1.25rem; }
@@ -146,35 +69,12 @@
         .btn-download:hover { opacity: 0.85; }
         .btn-download svg { width: 15px; height: 15px; stroke: currentColor; }
 
-        /* ERROR */
-        .error-banner { background: var(--red-soft); border: 1px solid var(--red-border); border-radius: 14px; padding: 1rem 1.4rem; display: none; align-items: center; gap: 0.75rem; margin-top: 1.25rem; font-size: 0.875rem; color: var(--red); animation: slideUp 0.3s ease; }
-        .error-banner svg { width: 18px; height: 18px; stroke: currentColor; flex-shrink: 0; }
-
-        /* INFO STRIP */
-        .info-strip { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--border); }
-        .info-item { flex: 1; min-width: 180px; display: flex; align-items: flex-start; gap: 0.7rem; }
-        .info-item-icon { width: 34px; height: 34px; background: var(--accent-soft); border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .info-item-icon svg { width: 16px; height: 16px; stroke: var(--accent); }
-        .info-item-text strong { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink); margin-bottom: 0.1rem; }
-        .info-item-text span { font-size: 0.78rem; color: var(--ink-muted); line-height: 1.5; }
-
-        footer { border-top: 1px solid var(--border); background: #fff; padding: 1.25rem 2rem; }
-        .footer-inner { max-width: 980px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
-        .footer-copy { font-size: 0.8rem; color: var(--ink-muted); }
-        .footer-links { display: flex; gap: 1rem; list-style: none; }
-        .footer-links a { font-size: 0.8rem; color: var(--ink-muted); text-decoration: none; transition: color 0.15s; }
-        .footer-links a:hover { color: var(--ink); }
     </style>
 </head>
 <body>
 
-<nav>
-    <a class="logo" href="/">Sentic<span>.</span></a>
-    <a href="/" class="nav-back">
-        <svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        All tools
-    </a>
-</nav>
+{% include 'navbar.html' %}
+
 
 <main>
     <div class="page-header">
@@ -291,16 +191,8 @@
     </div>
 </main>
 
-<footer>
-    <div class="footer-inner">
-        <span class="footer-copy">© 2025 Sentic. All rights reserved.</span>
-        <ul class="footer-links">
-            <li><a href="#">Privacy</a></li>
-            <li><a href="#">Terms</a></li>
-            <li><a href="#">API</a></li>
-        </ul>
-    </div>
-</footer>
+{% include 'footer.html' %}
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
